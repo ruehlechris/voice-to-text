@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voice to Text</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f0f11;
+      color: #e8e8ed;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 24px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #fff;
+      margin-bottom: 40px;
+    }
+
+    .card {
+      background: #1a1a1f;
+      border: 1px solid #2a2a32;
+      border-radius: 16px;
+      padding: 28px;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 20px;
+    }
+
+    .card-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #666;
+      margin-bottom: 12px;
+    }
+
+    textarea {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      font-family: inherit;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #ccc;
+      min-height: 120px;
+    }
+
+    textarea.result { color: #e8e8ed; }
+    textarea::placeholder { color: #444; }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+    .btn-record {
+      background: #dc2626;
+      color: #fff;
+      min-width: 155px;
+      justify-content: center;
+    }
+    .btn-record.recording {
+      background: #991b1b;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    .btn-polish { background: #2563eb; color: #fff; }
+
+    .btn-copy {
+      background: #1e1e28;
+      color: #ccc;
+      border: 1px solid #2a2a32;
+    }
+    .btn-copy.copied { color: #34d399; border-color: #34d399; }
+
+    .btn-clear {
+      background: transparent;
+      color: #555;
+      border: 1px solid #2a2a32;
+      margin-left: auto;
+    }
+
+    .btn-settings {
+      background: transparent;
+      color: #555;
+      border: 1px solid #2a2a32;
+      padding: 8px 14px;
+      font-size: 0.8rem;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.75; }
+    }
+
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+    .recording .dot { animation: blink 0.8s step-end infinite; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    .status {
+      font-size: 0.8rem;
+      color: #555;
+      margin-top: 10px;
+      min-height: 1.2em;
+    }
+    .status.error { color: #f87171; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid #333;
+      border-top-color: #2563eb;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    hr { border: none; border-top: 1px solid #2a2a32; margin: 20px 0; }
+
+    /* API key modal */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100;
+      padding: 24px;
+    }
+    .modal {
+      background: #1a1a1f;
+      border: 1px solid #2a2a32;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%; max-width: 480px;
+    }
+    .modal h2 { font-size: 1.1rem; margin-bottom: 8px; }
+    .modal p { font-size: 0.875rem; color: #888; line-height: 1.6; margin-bottom: 20px; }
+    .modal a { color: #60a5fa; text-decoration: none; }
+    .modal a:hover { text-decoration: underline; }
+    .modal input {
+      width: 100%;
+      background: #0f0f11;
+      border: 1px solid #2a2a32;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: #e8e8ed;
+      outline: none;
+      margin-bottom: 16px;
+    }
+    .modal input:focus { border-color: #2563eb; }
+    .modal .btn-save {
+      background: #2563eb; color: #fff;
+      width: 100%; justify-content: center;
+      padding: 12px;
+    }
+    .key-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+    }
+    .key-indicator {
+      font-size: 0.75rem;
+      color: #555;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .key-indicator:hover { color: #888; }
+
+    .no-support {
+      background: #2a1414;
+      border: 1px solid #5a2020;
+      border-radius: 12px;
+      padding: 20px;
+      max-width: 680px;
+      text-align: center;
+      color: #f87171;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Voice to Text</h1>
+
+<div id="no-support" class="no-support" style="display:none">
+  Speech recognition is not supported in this browser.<br>
+  Please open this page in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong>.
+</div>
+
+<div id="app" style="display:none">
+  <!-- Transcript card -->
+  <div class="card">
+    <div class="card-label">Transcript</div>
+    <textarea id="transcript" placeholder="Your speech will appear here as you speak…" spellcheck="false"></textarea>
+    <hr>
+    <div class="controls">
+      <button class="btn btn-record" id="btn-record" onclick="toggleRecord()">
+        <span class="dot"></span>
+        <span id="record-label">Start Recording</span>
+      </button>
+      <button class="btn btn-polish" id="btn-polish" onclick="polish()" disabled>
+        Polish with AI
+      </button>
+      <button class="btn btn-clear" onclick="clearAll()">Clear</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <!-- Result card -->
+  <div class="card" id="result-card" style="display:none">
+    <div class="card-label">Polished Text</div>
+    <textarea id="result" class="result" readonly spellcheck="false"></textarea>
+    <hr>
+    <div class="controls">
+      <button class="btn btn-copy" id="btn-copy" onclick="copyResult()">
+        Copy to clipboard
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- API key indicator bottom-right -->
+<div class="key-row">
+  <span class="key-indicator" onclick="showKeyModal()" id="key-indicator">⚙ API key</span>
+</div>
+
+<!-- API key modal -->
+<div class="overlay" id="modal">
+  <div class="modal">
+    <h2>Gemini API Key</h2>
+    <p>
+      Get a free key at <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com</a>.<br>
+      Your key is stored only in this browser and never sent anywhere except Google's API.
+    </p>
+    <input type="password" id="key-input" placeholder="AIza..." autocomplete="off" spellcheck="false">
+    <button class="btn btn-save" onclick="saveKey()">Save & Continue</button>
+  </div>
+</div>
+
+<script>
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
+
+  if (!SpeechRecognition) {
+    document.getElementById("no-support").style.display = "block";
+  } else {
+    document.getElementById("app").style.display = "block";
+  }
+
+  // Key management
+  let apiKey = localStorage.getItem("gemini_api_key") || "";
+
+  function updateKeyIndicator() {
+    document.getElementById("key-indicator").textContent = apiKey ? "⚙ API key set" : "⚙ API key";
+  }
+
+  function showKeyModal() {
+    document.getElementById("key-input").value = apiKey;
+    document.getElementById("modal").style.display = "flex";
+    setTimeout(() => document.getElementById("key-input").focus(), 50);
+  }
+
+  function saveKey() {
+    const val = document.getElementById("key-input").value.trim();
+    if (!val) return;
+    apiKey = val;
+    localStorage.setItem("gemini_api_key", val);
+    document.getElementById("modal").style.display = "none";
+    updateKeyIndicator();
+  }
+
+  document.getElementById("key-input").addEventListener("keydown", e => {
+    if (e.key === "Enter") saveKey();
+    if (e.key === "Escape") {
+      if (apiKey) document.getElementById("modal").style.display = "none";
+    }
+  });
+
+  // Show modal on load if no key
+  if (!apiKey) {
+    document.getElementById("modal").style.display = "flex";
+  } else {
+    document.getElementById("modal").style.display = "none";
+    updateKeyIndicator();
+  }
+
+  // Speech recognition
+  let recognition = null;
+  let isRecording = false;
+  let finalTranscript = "";
+
+  function setupRecognition() {
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = "en-US";
+
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const t = event.results[i].transcript;
+        if (event.results[i].isFinal) finalTranscript += t + " ";
+        else interim += t;
+      }
+      const el = document.getElementById("transcript");
+      el.value = finalTranscript + interim;
+      el.scrollTop = el.scrollHeight;
+      document.getElementById("btn-polish").disabled = !el.value.trim();
+    };
+
+    recognition.onerror = (event) => {
+      if (event.error === "not-allowed") {
+        setStatus("Microphone access denied — allow it in your browser settings.", true);
+      } else {
+        setStatus("Error: " + event.error, true);
+      }
+      stopRecording();
+    };
+
+    recognition.onend = () => {
+      if (isRecording) recognition.start();
+    };
+  }
+
+  function toggleRecord() {
+    isRecording ? stopRecording() : startRecording();
+  }
+
+  function startRecording() {
+    if (!recognition) setupRecognition();
+    isRecording = true;
+    finalTranscript = document.getElementById("transcript").value;
+    recognition.start();
+    document.getElementById("btn-record").classList.add("recording");
+    document.getElementById("record-label").textContent = "Stop Recording";
+    setStatus("Listening…");
+  }
+
+  function stopRecording() {
+    isRecording = false;
+    if (recognition) recognition.stop();
+    document.getElementById("btn-record").classList.remove("recording");
+    document.getElementById("record-label").textContent = "Start Recording";
+    const t = document.getElementById("transcript").value.trim();
+    setStatus(t ? "Recording stopped. Ready to polish." : "");
+    if (t) document.getElementById("btn-polish").disabled = false;
+  }
+
+  async function polish() {
+    if (!apiKey) { showKeyModal(); return; }
+    const transcript = document.getElementById("transcript").value.trim();
+    if (!transcript) return;
+    if (isRecording) stopRecording();
+
+    const btn = document.getElementById("btn-polish");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Polishing…';
+    setStatus("");
+
+    const prompt = `You are a writing assistant. The user dictated the following raw speech transcript. It may contain filler words, repetitions, or incomplete thoughts.
+
+Rewrite it as clean, polished, professional prose. Preserve the original meaning and tone. Remove filler words (um, uh, like, you know), fix grammar, and structure it properly.
+
+Return ONLY the polished text, nothing else.
+
+Raw transcript:
+${transcript}`;
+
+    try {
+      const res = await fetch(`${GEMINI_URL}?key=${apiKey}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 2048 }
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err?.error?.message || "API error " + res.status);
+      }
+
+      const data = await res.json();
+      const polished = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!polished) throw new Error("Empty response from API");
+
+      const resultEl = document.getElementById("result");
+      resultEl.value = polished;
+      resultEl.style.height = "auto";
+      resultEl.style.height = resultEl.scrollHeight + "px";
+
+      document.getElementById("result-card").style.display = "block";
+      document.getElementById("result-card").scrollIntoView({ behavior: "smooth", block: "start" });
+
+      const copyBtn = document.getElementById("btn-copy");
+      copyBtn.textContent = "Copy to clipboard";
+      copyBtn.classList.remove("copied");
+
+    } catch (err) {
+      setStatus("Error: " + err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = "Polish with AI";
+    }
+  }
+
+  function copyResult() {
+    navigator.clipboard.writeText(document.getElementById("result").value).then(() => {
+      const btn = document.getElementById("btn-copy");
+      btn.textContent = "Copied!";
+      btn.classList.add("copied");
+      setTimeout(() => {
+        btn.textContent = "Copy to clipboard";
+        btn.classList.remove("copied");
+      }, 2000);
+    });
+  }
+
+  function clearAll() {
+    if (isRecording) stopRecording();
+    finalTranscript = "";
+    document.getElementById("transcript").value = "";
+    document.getElementById("result").value = "";
+    document.getElementById("result-card").style.display = "none";
+    document.getElementById("btn-polish").disabled = true;
+    setStatus("");
+  }
+
+  function setStatus(msg, isError = false) {
+    const el = document.getElementById("status");
+    el.textContent = msg;
+    el.className = "status" + (isError ? " error" : "");
+  }
+
+  document.getElementById("transcript").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (!document.getElementById("btn-polish").disabled) polish();
+    }
+  });
+
+  updateKeyIndicator();
+</script>
+</body>
+</html>
