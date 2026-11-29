@@ -281,7 +281,7 @@
 
 <script>
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
+  const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
 
   if (!SpeechRecognition) {
     document.getElementById("no-support").style.display = "block";
@@ -340,7 +340,7 @@
     recognition.onresult = (event) => {
       let interim = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        const t = event.results[i].transcript;
+        const t = event.results[i][0].transcript;
         if (event.results[i].isFinal) finalTranscript += t + " ";
         else interim += t;
       }
@@ -486,3 +486,4 @@ ${transcript}`;
 </script>
 </body>
 </html>
+
